@@ -31,6 +31,7 @@ const defaultStartUrl = firstDesign
             </p>
             <a
                 href={`${baseURL}${defaultStartUrl}`}
+                data-astro-reload
                 class="inline-block bg-blue-600 text-white font-semibold px-8 py-3 rounded-xl shadow-md hover:bg-blue-700 transition-all transform hover:scale-105"
             >
                 Start Exploring
@@ -45,6 +46,7 @@ const defaultStartUrl = firstDesign
                     return (
                         <a
                             href={`${baseURL}/design/${design.id}/${previewNote?.denomination || 5}`}
+                            data-astro-reload
                             class="group bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:border-blue-300 transition-all duration-300 flex flex-col justify-between"
                         >
                             <div>

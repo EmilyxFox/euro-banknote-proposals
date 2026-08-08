@@ -1,3 +1,7 @@
+---
+import { ClientRouter } from "astro:transitions";
+---
+
 <html lang="en">
     <head>
         <meta charset="utf-8" />
@@ -6,9 +10,36 @@
         <meta name="viewport" content="width=device-width" />
         <meta name="generator" content={Astro.generator} />
 
+        <ClientRouter />
+
         <title>Euronote Design Proposals</title>
     </head>
     <body>
         <slot />
+
+        <script>
+            let scrollPos = 0;
+            let isSameDesign = false;
+
+            document.addEventListener("astro:before-preparation", (event) => {
+                const fromUrl = event.from.pathname;
+                const toUrl = event.to.pathname;
+
+                const fromBase = fromUrl.split("/").slice(0, -1).join("/");
+                const toBase = toUrl.split("/").slice(0, -1).join("/");
+
+                isSameDesign = fromBase === toBase;
+
+                if (isSameDesign) {
+                    scrollPos = window.scrollY;
+                }
+            });
+
+            document.addEventListener("astro:after-swap", () => {
+                if (isSameDesign) {
+                    window.scrollTo({ top: scrollPos, behavior: "instant" });
+                }
+            });
+        </script>
     </body>
 </html>

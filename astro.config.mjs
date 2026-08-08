@@ -10,6 +10,8 @@ export default defineConfig({
   site: "https://emilyxfox.github.io",
   base: "/euro-banknote-proposals",
 
+  prefetch: true,
+
   vite: {
     plugins: [tailwindcss()]
   }

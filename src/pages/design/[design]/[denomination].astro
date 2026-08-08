@@ -58,6 +58,7 @@ const sortedDesigns = allDesigns.sort((a, b) => a.id.localeCompare(b.id));
                         return (
                             <a
                                 href={`${baseURL}/design/${p.id}/${activeNote.denomination}`}
+                                data-astro-reload
                                 class={`w-10 h-10 flex items-center justify-center rounded-lg font-bold uppercase transition-all duration-200 ${
                                     isCurrentDesign
                                         ? "bg-blue-600 text-white shadow-md scale-105"
@@ -94,6 +95,7 @@ const sortedDesigns = allDesigns.sort((a, b) => a.id.localeCompare(b.id));
                     return (
                         <a
                             href={`${baseURL}/design/${design.id}/${n.denomination}`}
+                            data-astro-prefetch="viewport"
                             class={`transition-all duration-200 block overflow-hidden border-2 ${
                                 isActive
                                     ? "border-blue-600 scale-105 shadow-lg ring-2 ring-blue-600/20"
