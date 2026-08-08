@@ -41,24 +41,32 @@ const { Content } = await render(design);
 
 const sortedDesigns = allDesigns.sort((a, b) => a.id.localeCompare(b.id));
 
-const preloadPromises = siblingNotes
-    .filter((n) => n.denomination !== activeNote.denomination)
-    .flatMap((n) => [
-        getImage({ src: n.frontImage }),
-        getImage({ src: n.backImage }),
-    ]);
-const preloadedImages = await Promise.all(preloadPromises);
+const proposalPrefetchPayloads = await Promise.all(
+    sortedDesigns.map(async (p) => {
+        const imageUrls: string[] = [];
+        for (const note of p.data.notes) {
+            const front = await getImage({ src: note.frontImage });
+            const back = await getImage({ src: note.backImage });
+            imageUrls.push(front.src, back.src);
+        }
+        return {
+            id: p.id,
+            denominations: p.data.notes.map((n) => n.denomination),
+            imageUrls: imageUrls,
+        };
+    }),
+);
+
+const currentDesignPayload = proposalPrefetchPayloads.find(
+    (item) => item.id === design.id,
+);
 ---
 
 <DefaultLayout>
-    <Fragment slot="head">
-        {
-            preloadedImages.map((img) => (
-                <link rel="preload" as="image" href={img.src} />
-            ))
-        }
-    </Fragment>
-    <main class="max-w-4xl mx-auto p-6">
+    <main
+        class="max-w-4xl mx-auto p-6"
+        data-current-design={JSON.stringify(currentDesignPayload)}
+    >
         <!-- Design nav -->
         <nav class="mb-8 pb-4 border-b border-gray-200">
             <p
@@ -70,10 +78,16 @@ const preloadedImages = await Promise.all(preloadPromises);
                 {
                     sortedDesigns.map((p) => {
                         const isCurrentDesign = p.id === design.id;
+                        const payload = proposalPrefetchPayloads.find(
+                            (item) => item.id === p.id,
+                        );
+
                         return (
                             <a
                                 href={`${baseURL}/design/${p.id}/${activeNote.denomination}`}
                                 data-astro-reload
+                                data-proposal-link
+                                data-payload={JSON.stringify(payload)}
                                 class={`w-10 h-10 flex items-center justify-center rounded-lg font-bold uppercase transition-all duration-200 ${
                                     isCurrentDesign
                                         ? "bg-blue-600 text-white shadow-md scale-105"
@@ -110,7 +124,6 @@ const preloadedImages = await Promise.all(preloadPromises);
                     return (
                         <a
                             href={`${baseURL}/design/${design.id}/${n.denomination}`}
-                            data-astro-prefetch="viewport"
                             class={`transition-all duration-200 block overflow-hidden border-2 ${
                                 isActive
                                     ? "border-blue-600 scale-105 shadow-lg ring-2 ring-blue-600/20"
@@ -154,4 +167,86 @@ const preloadedImages = await Promise.all(preloadPromises);
             <Content />
         </article>
     </main>
+
+    <!-- Prefetch queue -->
+    <script>
+        import { prefetch } from "astro:prefetch";
+
+        const prefetchedDesigns = new Set<string>();
+
+        function prefetchDesignAssets(payload: {
+            id: string;
+            denominations: (string | number)[];
+            imageUrls: string[];
+        }) {
+            if (prefetchedDesigns.has(payload.id)) return;
+            prefetchedDesigns.add(payload.id);
+
+            const pathSegments = window.location.pathname
+                .replace(/\/$/, "")
+                .split("/");
+            const currentDenom = pathSegments[pathSegments.length - 1];
+            const baseURL = window.location.pathname.split("/design/")[0];
+
+            payload.denominations
+                .map(String)
+                .filter((d) => d !== currentDenom)
+                .sort((a, b) => Number(a) - Number(b))
+                .forEach((denom) => {
+                    prefetch(`${baseURL}/design/${payload.id}/${denom}`, {
+                        ignoreSlowConnection: true,
+                    });
+                });
+
+            payload.imageUrls.forEach((imgUrl) => {
+                const linkElem = document.createElement("link");
+                linkElem.rel = "prefetch";
+                linkElem.as = "image";
+                linkElem.href = imgUrl;
+                document.head.appendChild(linkElem);
+            });
+        }
+
+        const mainEl = document.querySelector("main[data-current-design]");
+        const rawCurrent = mainEl?.getAttribute("data-current-design");
+        if (rawCurrent) {
+            try {
+                prefetchDesignAssets(JSON.parse(rawCurrent));
+            } catch (e) {
+                console.error(
+                    "Prefetch: Failed to parse current design payload",
+                    e,
+                );
+            }
+        }
+
+        document.querySelectorAll("[data-proposal-link]").forEach((link) => {
+            let hoverTimeout: number;
+
+            link.addEventListener("mouseenter", () => {
+                const rawPayload = link.getAttribute("data-payload");
+                if (!rawPayload) {
+                    console.warn("Prefetch: No data-payload found on link");
+                    return;
+                }
+
+                let payload;
+                try {
+                    payload = JSON.parse(rawPayload);
+                } catch (e) {
+                    console.error("Prefetch: Failed to parse payload", e);
+                    return;
+                }
+
+                if (prefetchedDesigns.has(payload.id)) return;
+                hoverTimeout = window.setTimeout(() => {
+                    prefetchDesignAssets(payload);
+                }, 150);
+            });
+
+            link.addEventListener("mouseleave", () => {
+                clearTimeout(hoverTimeout);
+            });
+        });
+    </script>
 </DefaultLayout>
