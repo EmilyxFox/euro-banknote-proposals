@@ -22,8 +22,8 @@ import { ClientRouter } from "astro:transitions";
             let isSameDesign = false;
 
             document.addEventListener("astro:before-preparation", (event) => {
-                const fromUrl = event.from.pathname;
-                const toUrl = event.to.pathname;
+                const fromUrl = event.from.pathname.replace(/\/$/, "");
+                const toUrl = event.to.pathname.replace(/\/$/, "");
 
                 const fromBase = fromUrl.split("/").slice(0, -1).join("/");
                 const toBase = toUrl.split("/").slice(0, -1).join("/");
